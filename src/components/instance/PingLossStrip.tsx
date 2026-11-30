@@ -12,7 +12,7 @@ import { resolveLossCellSpans } from "@/utils/pingMetrics";
  *
  * 色阶与首页卡片、迷你卡共用 lossHeatColor（0% 绿 → 20%+ 红）。
  * 没有采样的时段不画，露出底色轨道 —— 掉线和「丢包 0%」必须看得出区别；
- * 断档两侧的格子不往断档里涂（`resolveLossCellSpans`）。
+ * 断档两侧的格子不往断档里涂，图的左右两端差不到几格就铺满（`resolveLossCellSpans`）。
  */
 
 const ROW_HEIGHT = 6;
@@ -32,6 +32,7 @@ export function PingLossStrip({
   gutter,
   rightPad,
   isDark,
+  fillEnd,
   cursorLeft,
 }: {
   times: number[];
@@ -41,6 +42,8 @@ export function PingLossStrip({
   gutter: number;
   rightPad: number;
   isDark: boolean;
+  /** 最后一格是否铺到右边缘。节点离线时不铺：右端那截空着就是它掉线的时段。 */
+  fillEnd: boolean;
   /** 主图游标距绘图区左边的像素；null 表示鼠标不在图上。 */
   cursorLeft: number | null;
 }) {
@@ -64,6 +67,7 @@ export function PingLossStrip({
             xRange={xRange}
             width={trackWidth}
             isDark={isDark}
+            fillEnd={fillEnd}
             label={row.label}
           />
         </div>
@@ -78,6 +82,7 @@ function LossRowCanvas({
   xRange,
   width,
   isDark,
+  fillEnd,
   label,
 }: {
   times: number[];
@@ -85,6 +90,7 @@ function LossRowCanvas({
   xRange: [number, number] | null;
   width: number;
   isDark: boolean;
+  fillEnd: boolean;
   label: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -126,7 +132,10 @@ function LossRowCanvas({
     const toX = (time: number) => ((time - t0) / span) * width;
 
     // 相邻格各占到中点、不留缝；挨着断档的那一侧只占半个点距（见 resolveLossCellSpans）。
-    const spans = resolveLossCellSpans(times, loss);
+    const spans = resolveLossCellSpans(times, loss, {
+      start: t0,
+      end: fillEnd ? t1 : undefined,
+    });
     for (let index = 0; index < times.length; index += 1) {
       const value = loss[index];
       const span = spans[index];
@@ -138,7 +147,7 @@ function LossRowCanvas({
       ctx.fillStyle = lossHeatColor(value);
       ctx.fillRect(left, 0, barWidth, ROW_HEIGHT);
     }
-  }, [isDark, loss, times, width, xRange]);
+  }, [fillEnd, isDark, loss, times, width, xRange]);
 
   const measured = loss.filter((value): value is number => value != null);
   const average =

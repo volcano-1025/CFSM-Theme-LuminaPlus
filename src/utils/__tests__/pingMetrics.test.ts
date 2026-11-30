@@ -106,6 +106,33 @@ describe("resolveLossCellSpans", () => {
     expect(spans[4]).toEqual([firstAfter - 45, firstAfter + 45]);
   });
 
+  it("fills to the axis edges when the first / last cell is close to them", () => {
+    // 站长 2026-11-30 截图：首尾样本离边缘不到一两格，色带两端各空着几像素。
+    const times = [0, 60, 120];
+    expect(resolveLossCellSpans(times, [0, 0, 0], { start: -50, end: 280 })).toEqual([
+      [-50, 30],
+      [30, 90],
+      [90, 280],
+    ]);
+    // 首尾那一格这条线路没有值：从最近的有值格铺。
+    expect(resolveLossCellSpans(times, [null, 0, null], { start: -50, end: 200 })).toEqual([
+      null,
+      [-50, 200],
+      null,
+    ]);
+    // 边缘比半格还近时不往回缩。
+    expect(resolveLossCellSpans(times, [0, 0, 0], { start: -5, end: 125 })[2]).toEqual([90, 150]);
+  });
+
+  it("leaves the ends empty when data really is missing there", () => {
+    const spans = resolveLossCellSpans([0, 60, 120], [0, 0, 0], { start: -181, end: 301 });
+    expect(spans[0]).toEqual([-30, 30]);
+    expect(spans[2]).toEqual([90, 150]);
+    // 节点离线：调用方不给右边缘。
+    expect(resolveLossCellSpans([0, 60], [0, 0], { start: -20 })[1]).toEqual([30, 90]);
+    expect(resolveLossCellSpans([0, 60], [null, null], { start: 0, end: 60 })).toEqual([null, null]);
+  });
+
   it("keeps a lone sample narrow", () => {
     expect(resolveLossCellSpans([100], [50])).toEqual([[100, 100]]);
     expect(resolveLossCellSpans([0, 60, 4000], [null, null, 5])).toEqual([null, null, [3970, 4030]]);
