@@ -1,7 +1,7 @@
 import { compareText, t } from "@/i18n";
 import type { HomeNodeSummary } from "@/services/wsStore";
 
-// 首页临时排序；默认使用后端 weight，离线节点始终沉底。
+// 首页临时排序；默认使用后端 weight，离线节点放哪儿由设置决定（缺省置底）。
 
 export type HomeSortField = "default" | "name" | "speed" | "traffic" | "price";
 export type HomeSortDirection = "asc" | "desc";
@@ -40,6 +40,15 @@ export function isHomeSortDirection(value: unknown): value is HomeSortDirection 
   return value === "asc" || value === "desc";
 }
 
+/** 离线节点放哪儿：排在最后 / 排在最前 / 保持原位（和在线节点按同一套规则排，上下线不跳位置）。 */
+export type OfflinePosition = "last" | "first" | "keep";
+
+export const OFFLINE_POSITIONS: readonly OfflinePosition[] = ["last", "first", "keep"];
+
+export function isOfflinePosition(value: unknown): value is OfflinePosition {
+  return typeof value === "string" && (OFFLINE_POSITIONS as readonly string[]).includes(value);
+}
+
 // 速率排序使用 0.5/0.3 MB/s 进出滞回门，避免节点反复换位。
 export const HOME_SPEED_ENTER_BPS = 0.5 * 1024 * 1024;
 export const HOME_SPEED_EXIT_BPS = 0.3 * 1024 * 1024;
@@ -55,18 +64,21 @@ export interface HomeSortContext {
   priceByUuid: Map<string, number | null>;
   /** 通过滞回门、当前算「活跃」的节点集合,仅「实时网速」维度用。 */
   speedActive: Set<string>;
-  /** 离线节点排最前面（设置项 offlineNodesFirst）；缺省置底。 */
-  offlineFirst?: boolean;
+  /** 离线节点放哪儿（设置项 offlineNodesPosition）；缺省置底。 */
+  offlinePosition?: OfflinePosition;
 }
 
 // 0=参与排序，1=无有效排序值，2=离线；后两段按 weight 排列。
 // 离线置顶时给 -1：排在所有在线节点之前，段内仍按 weight。
+// 保持原位时不看在线状态；按实时网速排时离线节点没有网速，自然落在「不活跃」那一段。
 function segmentOf(
   node: HomeNodeSummary,
   field: HomeSortField,
   ctx: HomeSortContext,
 ): -1 | 0 | 1 | 2 {
-  if (node.online === false) return ctx.offlineFirst ? -1 : 2;
+  if (node.online === false && ctx.offlinePosition !== "keep") {
+    return ctx.offlinePosition === "first" ? -1 : 2;
+  }
   if (field === "speed") return ctx.speedActive.has(node.uuid) ? 0 : 1;
   if (field === "price") return ctx.priceByUuid.get(node.uuid) != null ? 0 : 1;
   return 0;
@@ -127,18 +139,18 @@ export function sortHomeNodes(
     .map((entry) => entry.node);
 }
 
-/** 恢复冻结顺序，同时让新离线节点立即沉底（或按设置置顶）。 */
+/** 恢复冻结顺序，同时让新离线节点立即沉底（或按设置置顶 / 留在原位）。 */
 export function reconcileSpeedOrder(
   nodes: HomeNodeSummary[],
   frozenUuids: string[],
-  offlineFirst = false,
+  offlinePosition: OfflinePosition = "last",
 ): HomeNodeSummary[] {
   const byUuid = new Map(nodes.map((node) => [node.uuid, node] as const));
   const online: HomeNodeSummary[] = [];
   const offline: HomeNodeSummary[] = [];
   const used = new Set<string>();
   const place = (node: HomeNodeSummary) => {
-    (node.online === false ? offline : online).push(node);
+    (node.online === false && offlinePosition !== "keep" ? offline : online).push(node);
     used.add(node.uuid);
   };
   for (const uuid of frozenUuids) {
@@ -148,5 +160,5 @@ export function reconcileSpeedOrder(
   for (const node of nodes) {
     if (!used.has(node.uuid)) place(node);
   }
-  return offlineFirst ? [...offline, ...online] : [...online, ...offline];
+  return offlinePosition === "first" ? [...offline, ...online] : [...online, ...offline];
 }

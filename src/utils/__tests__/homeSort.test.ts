@@ -120,7 +120,7 @@ describe("sortHomeNodes", () => {
   });
 });
 
-describe("离线节点置顶（offlineNodesFirst）", () => {
+describe("离线节点置顶（offlineNodesPosition = first）", () => {
   it("排在所有在线节点之前，段内仍按 weight", () => {
     const nodes = [
       node({ uuid: "a", weight: 2 }),
@@ -128,7 +128,7 @@ describe("离线节点置顶（offlineNodesFirst）", () => {
       node({ uuid: "off1", online: false, weight: 1 }),
       node({ uuid: "b", weight: 8 }),
     ];
-    expect(order(nodes, "default", "asc", ctx({ offlineFirst: true }))).toEqual([
+    expect(order(nodes, "default", "asc", ctx({ offlinePosition: "first" }))).toEqual([
       "off1",
       "off2",
       "a",
@@ -142,11 +142,44 @@ describe("离线节点置顶（offlineNodesFirst）", () => {
       node({ uuid: "off", online: false }),
       node({ uuid: "b" }),
     ];
-    expect(reconcileSpeedOrder(nodes, ["a", "off", "b"], true).map((n) => n.uuid)).toEqual([
+    expect(reconcileSpeedOrder(nodes, ["a", "off", "b"], "first").map((n) => n.uuid)).toEqual([
       "off",
       "a",
       "b",
     ]);
+  });
+});
+
+describe("离线节点保持原位（offlineNodesPosition = keep，issue #15）", () => {
+  const keep = { offlinePosition: "keep" as const };
+  const withOnline = (online: boolean) => [
+    node({ uuid: "a", weight: 1, trafficUp: 5 }),
+    node({ uuid: "b", weight: 2, trafficUp: 9, online }),
+    node({ uuid: "c", weight: 3, trafficUp: 1 }),
+  ];
+  const context = ctx({
+    ...keep,
+    nameByUuid: new Map([["a", "丙"], ["b", "乙"], ["c", "甲"]]),
+    priceByUuid: new Map<string, number | null>([["a", 10], ["b", 30], ["c", null]]),
+  });
+
+  it.each(["default", "name", "traffic", "price"] as const)("按 %s 排时上下线不换位置", (field) => {
+    for (const direction of ["asc", "desc"] as const) {
+      expect(order(withOnline(false), field, direction, context)).toEqual(
+        order(withOnline(true), field, direction, context),
+      );
+    }
+  });
+
+  it("按实时网速排时和不活跃的在线节点排在一起", () => {
+    const speed = ctx({ ...keep, speedActive: new Set(["c"]), speedAvgByUuid: new Map([["c", 9e6]]) });
+    expect(order(withOnline(false), "speed", "desc", speed)).toEqual(["c", "a", "b"]);
+  });
+
+  it("冻结顺序里掉线的节点留在原位", () => {
+    expect(
+      reconcileSpeedOrder(withOnline(false), ["c", "b", "a"], "keep").map((n) => n.uuid),
+    ).toEqual(["c", "b", "a"]);
   });
 });
 

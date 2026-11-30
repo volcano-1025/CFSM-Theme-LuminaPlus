@@ -9,6 +9,7 @@ import {
   sortHomeNodes,
   type HomeSortDirection,
   type HomeSortField,
+  type OfflinePosition,
 } from "@/utils/homeSort";
 
 interface Params {
@@ -17,8 +18,8 @@ interface Params {
   direction: HomeSortDirection;
   nameByUuid: Map<string, string>;
   priceByUuid: Map<string, number | null>;
-  /** 离线节点排最前面（设置项 offlineNodesFirst）。 */
-  offlineFirst?: boolean;
+  /** 离线节点放哪儿（设置项 offlineNodesPosition）。 */
+  offlinePosition?: OfflinePosition;
 }
 
 const EMPTY_NUMBER_MAP = new Map<string, number>();
@@ -32,11 +33,11 @@ export function useHomeNodeOrder({
   direction,
   nameByUuid,
   priceByUuid,
-  offlineFirst = false,
+  offlinePosition = "last",
 }: Params): HomeNodeSummary[] {
   // 定时重排跑在 effect 里（依赖只有 field/direction），设置改了靠 ref 带进去，不必重开定时器。
-  const offlineFirstRef = useRef(offlineFirst);
-  offlineFirstRef.current = offlineFirst;
+  const offlinePositionRef = useRef(offlinePosition);
+  offlinePositionRef.current = offlinePosition;
   const ringRef = useRef<Map<string, number[]>>(new Map());
   const nodesRef = useRef(nodes);
   useEffect(() => {
@@ -70,9 +71,9 @@ export function useHomeNodeOrder({
       speedAvgByUuid: EMPTY_NUMBER_MAP,
       priceByUuid,
       speedActive: EMPTY_SET,
-      offlineFirst,
+      offlinePosition,
     });
-  }, [field, direction, nodes, nameByUuid, priceByUuid, offlineFirst]);
+  }, [field, direction, nodes, nameByUuid, priceByUuid, offlinePosition]);
 
   const [speedUuids, setSpeedUuids] = useState<string[]>([]);
   const activeRef = useRef<Set<string>>(new Set());
@@ -101,7 +102,7 @@ export function useHomeNodeOrder({
         speedAvgByUuid: avg,
         priceByUuid: EMPTY_PRICE_MAP,
         speedActive: next,
-        offlineFirst: offlineFirstRef.current,
+        offlinePosition: offlinePositionRef.current,
       });
       const nextUuids = ordered.map((node) => node.uuid);
       setSpeedUuids((previous) =>
@@ -117,8 +118,8 @@ export function useHomeNodeOrder({
   }, [field, direction]);
 
   const speedOrder = useMemo(
-    () => (field === "speed" ? reconcileSpeedOrder(nodes, speedUuids, offlineFirst) : null),
-    [field, nodes, speedUuids, offlineFirst],
+    () => (field === "speed" ? reconcileSpeedOrder(nodes, speedUuids, offlinePosition) : null),
+    [field, nodes, speedUuids, offlinePosition],
   );
 
   return (field === "speed" ? speedOrder : stableOrder) ?? nodes;

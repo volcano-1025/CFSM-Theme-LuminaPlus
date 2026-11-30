@@ -622,9 +622,9 @@ export function NodeGrid() {
         : groupFilteredNodes.filter((node) => getDisplayRegionCode(node.region) === selectedRegion),
     [groupFilteredNodes, selectedRegion],
   );
-  // 排序在分组筛选之后。离线永远沉底(写死,见 homeSort);实时网速走防抖(键平滑+滞回+5s 重排)。
+  // 排序在分组筛选之后。离线节点放哪儿看设置(见 homeSort);实时网速走防抖(键平滑+滞回+5s 重排)。
   const orderedNodes = useHomeNodeOrder({
-    offlineFirst: themeSettings.isReady && themeSettings.offlineNodesFirst,
+    offlinePosition: themeSettings.isReady ? themeSettings.offlineNodesPosition : undefined,
     nodes: filteredNodes,
     field: sortField,
     direction: sortDirection,

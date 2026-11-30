@@ -113,8 +113,14 @@ describe("normalizeThemeSettings", () => {
   });
 
   it("puts offline nodes last unless asked otherwise", () => {
-    expect(normalizeThemeSettings({}).offlineNodesFirst).toBe(false);
-    expect(normalizeThemeSettings({ offlineNodesFirst: true } as never).offlineNodesFirst).toBe(true);
+    const position = (settings: Record<string, unknown>) =>
+      normalizeThemeSettings(settings as never).offlineNodesPosition;
+    expect(position({})).toBe("last");
+    expect(position({ offlineNodesPosition: "keep" })).toBe("keep");
+    expect(position({ offlineNodesPosition: "别的" })).toBe("last");
+    // v1.2.24 及以前的布尔键：没有新键时折算，有新键时以新键为准。
+    expect(position({ offlineNodesFirst: true })).toBe("first");
+    expect(position({ offlineNodesFirst: true, offlineNodesPosition: "last" })).toBe("last");
   });
 
   it("parses hiddenNodes from a delimited string and dedupes", () => {
