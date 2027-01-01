@@ -112,6 +112,14 @@ describe("normalizeThemeSettings", () => {
     expect(normalizeThemeSettings({ homeDefaultGroup: 12 } as never).homeDefaultGroup).toBe("");
   });
 
+  it("counts overview traffic since boot unless the cycle scope is chosen", () => {
+    const scope = (settings: Record<string, unknown>) =>
+      normalizeThemeSettings(settings as never).overviewTrafficScope;
+    expect(scope({})).toBe("boot");
+    expect(scope({ overviewTrafficScope: "cycle" })).toBe("cycle");
+    expect(scope({ overviewTrafficScope: "别的" })).toBe("boot");
+  });
+
   it("puts offline nodes last unless asked otherwise", () => {
     const position = (settings: Record<string, unknown>) =>
       normalizeThemeSettings(settings as never).offlineNodesPosition;

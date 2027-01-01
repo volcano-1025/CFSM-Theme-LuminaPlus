@@ -23,6 +23,7 @@ import {
 import { calculateCostSummary, formatCnyMoney, getExchangeRates } from "@/utils/cost";
 import { useHiddenNodeUuids } from "@/hooks/useVisibleNodes";
 import { speedRateColor } from "@/utils/metricTone";
+import { sumOverviewTraffic, type OverviewTrafficScope } from "@/utils/traffic";
 import {
   getHomeGroupLabel,
   getHomeGroupOptions,
@@ -79,6 +80,7 @@ interface HomeOverview {
   totalNodes: number;
   onlineNodes: number;
   offlineNodes: number;
+  trafficTotal: number;
   trafficUp: number;
   trafficDown: number;
   netUp: number;
@@ -106,6 +108,7 @@ function HomeOverviewCards({
   costSummary,
   costLoading,
   costRatesMissing,
+  trafficScope,
   showOverviewRatings,
   showTrafficRating,
   showBandwidthRating,
@@ -124,6 +127,7 @@ function HomeOverviewCards({
   costLoading: boolean;
   costRatesMissing: boolean;
   dense: boolean;
+  trafficScope: OverviewTrafficScope;
   showOverviewRatings: boolean;
   showTrafficRating: boolean;
   showBandwidthRating: boolean;
@@ -137,7 +141,7 @@ function HomeOverviewCards({
   renewalNodes: RenewalReminderSource[];
 }) {
   const [trafficValue, trafficUnit] = formatBytes(
-    overview.trafficUp + overview.trafficDown,
+    overview.trafficTotal,
   ).split(" ");
   const rate = formatByteRate(overview.netUp + overview.netDown);
   const onlinePct =
@@ -157,7 +161,7 @@ function HomeOverviewCards({
     showOverviewRatings && showTrafficRating
       ? getOverviewRating({
           kind: "traffic",
-          value: overview.trafficUp + overview.trafficDown,
+          value: overview.trafficTotal,
           customLabels: trafficRatingLabels,
         })
       : null;
@@ -244,7 +248,9 @@ function HomeOverviewCards({
 
       <article className="overview-card" data-metric="traffic">
         <div className="overview-card-head">
-          <span className="overview-card-label">{t("home.totalTraffic")}</span>
+          <span className="overview-card-label">
+            {t(trafficScope === "cycle" ? "home.usedTraffic" : "home.totalTraffic")}
+          </span>
         </div>
         <div className="overview-card-main">
           <p className="overview-card-value">
@@ -458,32 +464,31 @@ export function NodeGrid() {
     for (const node of visibleMeta) map.set(node.uuid, node.name?.trim() || node.uuid);
     return map;
   }, [visibleMeta]);
+  const trafficScope = themeSettings.overviewTrafficScope;
   const overview = useMemo<HomeOverview>(() => {
     let onlineNodes = 0;
     let offlineNodes = 0;
-    let trafficUp = 0;
-    let trafficDown = 0;
     let netUp = 0;
     let netDown = 0;
     for (const node of visibleNodes) {
       if (node.online === true) onlineNodes += 1;
       else if (node.online === false) offlineNodes += 1;
-      trafficUp += node.trafficUp;
-      trafficDown += node.trafficDown;
       netUp += node.netUp;
       netDown += node.netDown;
     }
 
+    const traffic = sumOverviewTraffic(visibleNodes, trafficScope);
     return {
       totalNodes: visibleNodes.length,
       onlineNodes,
       offlineNodes,
-      trafficUp,
-      trafficDown,
+      trafficTotal: traffic.total,
+      trafficUp: traffic.up,
+      trafficDown: traffic.down,
       netUp,
       netDown,
     };
-  }, [visibleNodes]);
+  }, [visibleNodes, trafficScope]);
   // 顶部「实时带宽」是跨节点求和，各节点相位不同会让它一秒内变好几次。
   // 单独按 1 秒节拍统一换一次；卡片仍按各自节奏刷新。
   const pacedNet = usePacedRate(overview.netUp, overview.netDown);
@@ -768,6 +773,7 @@ export function NodeGrid() {
           costSummary={costSummary}
           costLoading={costLoading}
           costRatesMissing={costRatesMissing}
+          trafficScope={trafficScope}
           showOverviewRatings={themeSettings.showOverviewRatings}
           showTrafficRating={themeSettings.showTrafficRating}
           showBandwidthRating={themeSettings.showBandwidthRating}

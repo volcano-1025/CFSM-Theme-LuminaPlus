@@ -526,7 +526,7 @@ function CompactNodeInfoStrip({
               <ArrowUp
                 size={12}
                 strokeWidth={2.5}
-                aria-label={t("traffic.upload")}
+                aria-label={t("traffic.outbound")}
               />
             )}
             value={formatBytes(node.trafficUp)}
@@ -536,7 +536,7 @@ function CompactNodeInfoStrip({
               <ArrowDown
                 size={12}
                 strokeWidth={2.5}
-                aria-label={t("traffic.download")}
+                aria-label={t("traffic.inbound")}
               />
             )}
             value={formatBytes(node.trafficDown)}

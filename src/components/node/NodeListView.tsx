@@ -276,8 +276,8 @@ const NodeRow = memo(function NodeRow({ uuid }: { uuid: string }) {
     `${t("metric.memory")} ${pctText(node.ramPct)}`,
     `${t("metric.disk")} ${pctText(node.diskPct)}`,
     `${t("metric.load")} ${node.load1.toFixed(2)}`,
-    `${t("traffic.upload")} ${upRate.value}${upRate.unit}`,
-    `${t("traffic.download")} ${downRate.value}${downRate.unit}`,
+    `${t("traffic.outbound")} ${upRate.value}${upRate.unit}`,
+    `${t("traffic.inbound")} ${downRate.value}${downRate.unit}`,
     t("list.ariaTrafficUsed", { value: usedPct }),
     t("list.netLatencyAria", { status: listPingStatus.ariaText }),
     node.online === true

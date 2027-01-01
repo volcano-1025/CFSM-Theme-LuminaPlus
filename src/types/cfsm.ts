@@ -490,6 +490,7 @@ export interface ThemeSettings {
   homepagePingLineOverrides?: Record<string, Record<string, number>>;
   fakePingForUnbound?: boolean;
   showHomeOverview?: boolean;
+  overviewTrafficScope?: "boot" | "cycle";
   showGroupTabs?: boolean;
   showRegionBar?: boolean;
   showCardGroup?: boolean;

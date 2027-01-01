@@ -8,6 +8,7 @@ import {
   type CostPremiumEntry,
 } from "@/utils/cost";
 import { normalizeNodeIdentityList } from "@/utils/nodeIdentity";
+import type { OverviewTrafficScope } from "@/utils/traffic";
 import {
   DEFAULT_RENEWAL_REMINDER_DAYS,
   MAX_RENEWAL_REMINDER_DAYS,
@@ -56,6 +57,8 @@ export interface ResolvedThemeSettings {
   showHomeOverview: boolean;
   /** 顶部总览里的「资产概览」卡（把每月花多少钱亮给所有访客，单独给个开关）。 */
   showAssetOverview: boolean;
+  /** 顶部总览的流量算哪一段；默认开机以来，和内置主题一致。 */
+  overviewTrafficScope: OverviewTrafficScope;
   showGroupTabs: boolean;
   showRegionBar: boolean;
   showCardGroup: boolean;
@@ -107,6 +110,7 @@ export const DEFAULT_THEME_SETTINGS: ResolvedThemeSettings = {
   homepagePingLineOverrides: EMPTY_PING_LINE_OVERRIDES_BY_NODE,
   showHomeOverview: true,
   showAssetOverview: true,
+  overviewTrafficScope: "boot",
   showGroupTabs: true,
   showRegionBar: true,
   showCardGroup: true,
@@ -268,6 +272,7 @@ export function normalizeThemeSettings(
     homepagePingLineOverrides: normalizePingLineOverridesByNode(settings?.homepagePingLineOverrides),
     showHomeOverview: enabledUnlessFalse(settings?.showHomeOverview),
     showAssetOverview: enabledUnlessFalse(settings?.showAssetOverview),
+    overviewTrafficScope: settings?.overviewTrafficScope === "cycle" ? "cycle" : "boot",
     showGroupTabs: enabledUnlessFalse(settings?.showGroupTabs),
     showRegionBar: enabledUnlessFalse(settings?.showRegionBar),
     showCardGroup: enabledUnlessFalse(settings?.showCardGroup),

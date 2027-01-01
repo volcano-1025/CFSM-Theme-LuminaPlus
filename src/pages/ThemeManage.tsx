@@ -110,6 +110,7 @@ import {
   getDefaultOverviewRatingLabelText,
   type OverviewRatingKind,
 } from "@/utils/overviewRating";
+import { OVERVIEW_TRAFFIC_SCOPES } from "@/utils/traffic";
 import { HOME_SORT_FIELDS, OFFLINE_POSITIONS, homeSortFieldLabel } from "@/utils/homeSort";
 
 const APPEARANCE_OPTIONS = [
@@ -305,6 +306,7 @@ function pickManagedThemeSettings(settings: ResolvedThemeSettings) {
     homepageMultiPingTaskIds: settings.homepageMultiPingTaskIds,
     showHomeOverview: settings.showHomeOverview,
     showAssetOverview: settings.showAssetOverview,
+    overviewTrafficScope: settings.overviewTrafficScope,
     showGroupTabs: settings.showGroupTabs,
     showRegionBar: settings.showRegionBar,
     showCardGroup: settings.showCardGroup,
@@ -1831,6 +1833,27 @@ export function ThemeManage() {
                     onPatch={patch}
                   />
                 </div>
+                <div className="setting-grid mt-4">
+                  <div className="is-wide">
+                    <div className="setting-subhead">
+                      <span className="setting-subhead-title">{t("settings.overviewTraffic")}</span>
+                    </div>
+                    <div className="instance-segmented is-prominent is-even" role="group" aria-label={t("settings.overviewTraffic")}>
+                      {OVERVIEW_TRAFFIC_SCOPES.map((scope) => (
+                        <button
+                          key={scope}
+                          type="button"
+                          data-active={draft.overviewTrafficScope === scope ? "true" : "false"}
+                          aria-pressed={draft.overviewTrafficScope === scope}
+                          onClick={() => patch("overviewTrafficScope", scope)}
+                        >
+                          {t(`settings.overviewTraffic.${scope}`)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-3 setting-hint">{t("settings.overviewTrafficHint")}</p>
               </InstancePanel>
 
               <InstancePanel

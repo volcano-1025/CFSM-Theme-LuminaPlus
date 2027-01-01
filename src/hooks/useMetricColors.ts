@@ -46,8 +46,8 @@ export const METRIC_COLOR_META: ReadonlyArray<{
   { key: "speedLow", labelKey: "colors.speedLow", cssVar: "--speed-low", group: "speed" },
   { key: "speedHigh", labelKey: "colors.speedHigh", cssVar: "--speed-high", group: "speed" },
   { key: "speedMax", labelKey: "colors.speedMax", cssVar: "--speed-max", group: "speed" },
-  { key: "trafficUp", labelKey: "traffic.upload", cssVar: "--traffic-up", group: "traffic" },
-  { key: "trafficDown", labelKey: "traffic.download", cssVar: "--traffic-down", group: "traffic" },
+  { key: "trafficUp", labelKey: "traffic.outbound", cssVar: "--traffic-up", group: "traffic" },
+  { key: "trafficDown", labelKey: "traffic.inbound", cssVar: "--traffic-down", group: "traffic" },
 ];
 
 type MetricColors = Partial<Record<MetricColorKey, string>>;

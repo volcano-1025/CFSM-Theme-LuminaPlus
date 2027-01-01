@@ -19,6 +19,7 @@ import {
   toNodeMetrics,
 } from "@/services/cfsm/mappers";
 import { createWsConnection, type WsConnection, type WsSample } from "@/services/cfsm/wsClient";
+import { computeTrafficUsed } from "@/utils/traffic";
 import {
   recordPingSample,
   retainPingNodes,
@@ -60,6 +61,10 @@ export interface HomeNodeSummary {
   online: boolean | null;
   trafficUp: number;
   trafficDown: number;
+  /** 本计费周期的出站 / 入站，以及按节点计费规则算出的已用量（和卡片「已用」同一个数）。 */
+  trafficUpMonthly: number;
+  trafficDownMonthly: number;
+  trafficUsed: number;
   netUp: number;
   netDown: number;
 }
@@ -1686,6 +1691,8 @@ export function getHomeNodeSummariesSnapshot(): HomeNodeSummary[] {
       // 死节点会把最后一刻的带宽一直算进总量。累计流量另说，见下。
       const realtimeNetUp = online === false ? 0 : metrics?.netUp ?? 0;
       const realtimeNetDown = online === false ? 0 : metrics?.netDown ?? 0;
+      const trafficUpMonthly = metrics?.trafficUpMonthly ?? 0;
+      const trafficDownMonthly = metrics?.trafficDownMonthly ?? 0;
       return {
         uuid,
         group: String(meta.group || "").trim(),
@@ -1693,10 +1700,17 @@ export function getHomeNodeSummariesSnapshot(): HomeNodeSummary[] {
         hidden: meta.hidden,
         weight: meta.weight,
         online,
-        // 首页总览与排序看的是"累计流量"，用探针生命周期的总量；
-        // 按周期重置的配额进度另用 trafficUpMonthly / trafficDownMonthly。
+        // 首页排序与总览默认看的是"累计流量"（开机以来的网卡计数）；总览也可以改看
+        // 本周期已用（设置项 overviewTrafficScope），那时用下面按周期重置的三个值。
         trafficUp: metrics?.trafficUp ?? 0,
         trafficDown: metrics?.trafficDown ?? 0,
+        trafficUpMonthly,
+        trafficDownMonthly,
+        trafficUsed: computeTrafficUsed(
+          meta.traffic_limit_type,
+          trafficUpMonthly,
+          trafficDownMonthly,
+        ),
         netUp: realtimeNetUp,
         netDown: realtimeNetDown,
       };
@@ -1717,6 +1731,9 @@ export function getHomeNodeSummariesSnapshot(): HomeNodeSummary[] {
         prev.online === item.online &&
         prev.trafficUp === item.trafficUp &&
         prev.trafficDown === item.trafficDown &&
+        prev.trafficUpMonthly === item.trafficUpMonthly &&
+        prev.trafficDownMonthly === item.trafficDownMonthly &&
+        prev.trafficUsed === item.trafficUsed &&
         prev.netUp === item.netUp &&
         prev.netDown === item.netDown
       );

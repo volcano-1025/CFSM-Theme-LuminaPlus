@@ -39,6 +39,40 @@ export function computeTrafficUsed(
   }
 }
 
+/** 顶部总览的流量口径：开机以来的网卡计数（重启归零），或本计费周期的已用量。 */
+export const OVERVIEW_TRAFFIC_SCOPES = ["boot", "cycle"] as const;
+export type OverviewTrafficScope = (typeof OVERVIEW_TRAFFIC_SCOPES)[number];
+
+interface OverviewTrafficSource {
+  trafficUp: number;
+  trafficDown: number;
+  trafficUpMonthly: number;
+  trafficDownMonthly: number;
+  trafficUsed: number;
+}
+
+/**
+ * 顶部总览的流量合计。`cycle` 的总数是各卡片「已用」之和；节点按「取较大的一边」等规则计费时，
+ * 它不等于出站 + 入站，所以总数单独累加，不能拿两个方向相加。
+ */
+export function sumOverviewTraffic(
+  nodes: readonly OverviewTrafficSource[],
+  scope: OverviewTrafficScope,
+): { total: number; up: number; down: number } {
+  let total = 0;
+  let up = 0;
+  let down = 0;
+  for (const node of nodes) {
+    const cycle = scope === "cycle";
+    const nodeUp = cycle ? node.trafficUpMonthly : node.trafficUp;
+    const nodeDown = cycle ? node.trafficDownMonthly : node.trafficDown;
+    up += nodeUp;
+    down += nodeDown;
+    total += cycle ? node.trafficUsed : nodeUp + nodeDown;
+  }
+  return { total, up, down };
+}
+
 interface TrafficUsage {
   used: number;
   limit: number;

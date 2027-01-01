@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeTrafficUsed, resolveTrafficUsage, trafficTypeLabel } from "@/utils/traffic";
+import { computeTrafficUsed, resolveTrafficUsage, sumOverviewTraffic, trafficTypeLabel } from "@/utils/traffic";
 
 describe("computeTrafficUsed", () => {
   it("reduces up/down per type", () => {
@@ -61,15 +61,35 @@ describe("resolveTrafficUsage", () => {
 
 describe("trafficTypeLabel", () => {
   it("labels each known type", () => {
-    expect(trafficTypeLabel("up")).toBe("只计上行，下行不算");
-    expect(trafficTypeLabel("down")).toBe("只计下行，上行不算");
-    expect(trafficTypeLabel("sum")).toBe("上行、下行都算");
-    expect(trafficTypeLabel("min")).toBe("上行、下行取较小的一边");
-    expect(trafficTypeLabel("max")).toBe("上行、下行取较大的一边");
+    expect(trafficTypeLabel("up")).toBe("只计出站，入站不算");
+    expect(trafficTypeLabel("down")).toBe("只计入站，出站不算");
+    expect(trafficTypeLabel("sum")).toBe("出站、入站都算");
+    expect(trafficTypeLabel("min")).toBe("出站、入站取较小的一边");
+    expect(trafficTypeLabel("max")).toBe("出站、入站取较大的一边");
   });
 
   it("falls back to max label for empty/unknown", () => {
-    expect(trafficTypeLabel("")).toBe("上行、下行取较大的一边");
-    expect(trafficTypeLabel(undefined)).toBe("上行、下行取较大的一边");
+    expect(trafficTypeLabel("")).toBe("出站、入站取较大的一边");
+    expect(trafficTypeLabel(undefined)).toBe("出站、入站取较大的一边");
+  });
+});
+
+describe("sumOverviewTraffic", () => {
+  const nodes = [
+    // 取较大的一边计费：已用 100，不是 190。
+    { trafficUp: 5, trafficDown: 7, trafficUpMonthly: 90, trafficDownMonthly: 100, trafficUsed: 100 },
+    { trafficUp: 1, trafficDown: 2, trafficUpMonthly: 30, trafficDownMonthly: 20, trafficUsed: 50 },
+  ];
+
+  it("adds up the since-boot counters by default scope", () => {
+    expect(sumOverviewTraffic(nodes, "boot")).toEqual({ total: 15, up: 6, down: 9 });
+  });
+
+  it("adds up what each card shows as used, not outbound + inbound", () => {
+    expect(sumOverviewTraffic(nodes, "cycle")).toEqual({ total: 150, up: 120, down: 120 });
+  });
+
+  it("is zero without nodes", () => {
+    expect(sumOverviewTraffic([], "cycle")).toEqual({ total: 0, up: 0, down: 0 });
   });
 });

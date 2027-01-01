@@ -250,26 +250,26 @@ function MiniFlow({
           value={upRate.value}
           unit={upRate.unit}
           color={speedRateColor(upRate.unit)}
-          title={t("traffic.liveUpload")}
+          title={t("traffic.liveOutbound")}
         />
         <MiniFlowRow
           icon={<ArrowDown size={12} strokeWidth={2.4} />}
           value={downRate.value}
           unit={downRate.unit}
           color={speedRateColor(downRate.unit)}
-          title={t("traffic.liveDownload")}
+          title={t("traffic.liveInbound")}
         />
       </div>
       <div className="mini-node-flow-group" aria-label={t("home.totalTraffic")}>
         <MiniFlowRow
           icon={<ArrowUp size={12} strokeWidth={2.2} />}
           value={formatBytes(node.trafficUp)}
-          title={t("traffic.totalUpload")}
+          title={t("traffic.totalOutbound")}
         />
         <MiniFlowRow
           icon={<ArrowDown size={12} strokeWidth={2.2} />}
           value={formatBytes(node.trafficDown)}
-          title={t("traffic.totalDownload")}
+          title={t("traffic.totalInbound")}
         />
       </div>
     </div>

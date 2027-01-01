@@ -717,9 +717,7 @@ function TrafficStat({
 }) {
   // 按当前速率单位档取热力色:文字/圆点/实时点都随速度量级变色,图标仍用方向色(color)区分上下行。
   const speedColor = speedRateColor(rate.unit);
-  const directionLabel = t(direction === "up" ? "traffic.upload" : "traffic.download");
-  // 上行累计的是出站流量、下行累计的是入站流量。
-  const totalLabel = t(direction === "up" ? "traffic.outbound" : "traffic.inbound");
+  const directionLabel = t(direction === "up" ? "traffic.outbound" : "traffic.inbound");
   const liveLabel = live ? t(active ? "traffic.live" : "traffic.idle") : t("status.offline");
   return (
     <div className="traffic-stat">
@@ -753,7 +751,7 @@ function TrafficStat({
       <div className="traffic-stat-foot">
         <div className="traffic-stat-total-label">
           <GlobeArrow inbound={direction === "down"} color={color} />
-          <span>{totalLabel}</span>
+          <span>{t("traffic.total")}</span>
         </div>
         <span className="tabular">{total}</span>
       </div>
