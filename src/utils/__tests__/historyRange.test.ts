@@ -3,6 +3,7 @@ import {
   historyChartRangeSeconds,
   historyCoverageLabel,
   inferHistoryIntervalSeconds,
+  snapRangeStart,
 } from "@/utils/historyRange";
 
 const HOUR = 60 * 60 * 1000;
@@ -66,5 +67,22 @@ describe("history range metadata", () => {
         records[records.length - 1].time / 1000,
       ),
     ).toBe("覆盖完整 1 小时");
+  });
+});
+
+describe("snapRangeStart", () => {
+  it("第一个样本只晚了不到三个点距，横轴从它开始", () => {
+    expect(snapRangeStart([1_000, 4_600], [1_090, 1_150, 1_210, 1_270])).toEqual([1_090, 4_600]);
+  });
+
+  it("真没数据（新节点、掉过线）的那段照旧留空", () => {
+    expect(snapRangeStart([1_000, 4_600], [3_000, 3_060, 3_120])).toEqual([1_000, 4_600]);
+  });
+
+  it("只有一个样本、没有样本、样本早于区间起点时不动", () => {
+    expect(snapRangeStart([1_000, 4_600], [1_010])).toEqual([1_000, 4_600]);
+    expect(snapRangeStart([1_000, 4_600], [])).toEqual([1_000, 4_600]);
+    expect(snapRangeStart([1_000, 4_600], [900, 960, 1_020])).toEqual([1_000, 4_600]);
+    expect(snapRangeStart(null, [1_000, 1_060])).toBeNull();
   });
 });

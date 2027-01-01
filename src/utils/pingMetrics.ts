@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import { EDGE_FILL_CELLS, typicalSpacing } from "@/utils/historyRange";
 import type { PingRecord } from "@/types/cfsm";
 
 /**
@@ -76,12 +77,6 @@ export function bucketPingLoss(
 }
 
 /**
- * 首尾两格最多往横轴边缘铺几个常规点距。3：站长站点各档位首尾离边缘实测最多 0.9 格（2026-11-30），
- * 6 小时起后端缓存 5~15 分钟再加最多约 2 格。
- */
-const EDGE_FILL_CELLS = 3;
-
-/**
  * 丢包色带上每一格在时间轴上占的范围 `[起, 止]`；没有采样的格是 null。
  *
  * 相邻两格都有数据时各占到中点，中间不留缝。**旁边那格没数据（断档、数组两端）时最多只占半个常规点距**：
@@ -96,14 +91,7 @@ export function resolveLossCellSpans(
   loss: Array<number | null>,
   edges: { start?: number; end?: number } = {},
 ): Array<[number, number] | null> {
-  const gaps: number[] = [];
-  for (let index = 1; index < times.length; index += 1) {
-    const gap = times[index] - times[index - 1];
-    if (gap > 0) gaps.push(gap);
-  }
-  gaps.sort((left, right) => left - right);
-  // 取偏小的那个中位数：只有两三个间隔、其中一个是断档时，别让断档本身成了「常规点距」。
-  const typical = gaps[Math.floor((gaps.length - 1) / 2)] ?? 0;
+  const typical = typicalSpacing(times);
   const half = typical / 2;
 
   const reach = (time: number, neighbor: number | undefined, neighborHasData: boolean) => {

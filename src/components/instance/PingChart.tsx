@@ -31,7 +31,7 @@ import {
   smoothByCount,
 } from "./chartData";
 import { latencyHeatColor, lossHeatColor } from "@/utils/metricTone";
-import { historyChartRangeSeconds, historyCoverageLabel } from "@/utils/historyRange";
+import { historyChartRangeSeconds, historyCoverageLabel, snapRangeStart } from "@/utils/historyRange";
 import {
   bucketPingLoss,
   formatPingTooltipValue,
@@ -112,7 +112,7 @@ export function summarizePingRecords(records: PingRecord[]) {
 const EMPTY_PING_STATS: PingTaskStats[] = [];
 const MAX_RENDER_POINTS = 160;
 // 纵轴槽位与左右内边距：丢包色带靠这三个常量与主图对齐，改一处必须改另一处。
-const Y_AXIS_SIZE = 64;
+const Y_AXIS_SIZE = 56;
 const CHART_PADDING_LEFT = 2;
 const CHART_PADDING_RIGHT = 14;
 // 1 即关闭平滑(smoothByCount 对 <=1 原样返回);保留常量便于调参,非削峰模式当前不平滑。
@@ -338,7 +338,10 @@ export function PingChart({
     }
   }, [chartBundle]);
 
-  const requestedXRange = useMemo(() => historyChartRangeSeconds(data), [data]);
+  const requestedXRange = useMemo(
+    () => snapRangeStart(historyChartRangeSeconds(data), (chart?.[0] ?? []) as number[]),
+    [chart, data],
+  );
   const coverageMeta = useMemo(() => {
     if (!data) return null;
     const taskIntervals = tasks
@@ -446,8 +449,9 @@ export function PingChart({
         {
           stroke: text,
           grid: { stroke: grid, width: 1 },
-          ticks: { stroke: grid },
-          // 64 而非 54：延迟冲到四位数时 "1400 ms" 放不下，uPlot 会从左边把「1」裁掉。
+          // 不画往左伸出去的小刻度：它和网格线同色，看着像网格比折线多出一截（站长 2027-01-01）。
+          ticks: { show: false },
+          // 56：延迟冲到四位数时 "1400 ms" 要 49 像素，再窄 uPlot 会从左边把「1」裁掉。
           size: Y_AXIS_SIZE,
           values: (_self, splits) => splits.map((value) => (value === 0 ? "" : `${Math.round(value)} ms`)),
         },

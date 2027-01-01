@@ -49,6 +49,36 @@ export function historyChartRangeSeconds(
   return end > start ? [start, end] : null;
 }
 
+/**
+ * 首尾样本离横轴边缘不超过几个常规点距时，算「样本没正好落在边缘上」而不是缺数据。3：站长站点各档位首尾离边缘
+ * 实测最多 0.9 格（2026-11-30），6 小时起后端缓存 5~15 分钟再加最多约 2 格。丢包色带铺边用的也是它。
+ */
+export const EDGE_FILL_CELLS = 3;
+
+/** 升序时间戳的常规点距。取偏小的那个中位数：只有两三个间隔、其中一个是断档时，别让断档本身成了「常规点距」。 */
+export function typicalSpacing(times: readonly number[]): number {
+  const gaps: number[] = [];
+  for (let index = 1; index < times.length; index += 1) {
+    const gap = times[index] - times[index - 1];
+    if (gap > 0) gaps.push(gap);
+  }
+  gaps.sort((left, right) => left - right);
+  return gaps[Math.floor((gaps.length - 1) / 2)] ?? 0;
+}
+
+/**
+ * 横轴左端收到第一个样本上：区间从「取数时刻往前整 N 小时」算起，第一个样本总要晚一点，折线左边就空一截
+ * （站长 2027-01-01 截图）。离得远是真没数据（新节点、掉过线），照旧留空。
+ */
+export function snapRangeStart(
+  range: [number, number] | null,
+  times: readonly number[],
+): [number, number] | null {
+  const first = times[0];
+  if (!range || first == null || first <= range[0] || first >= range[1]) return range;
+  return first - range[0] <= typicalSpacing(times) * EDGE_FILL_CELLS ? [first, range[1]] : range;
+}
+
 function formatDuration(ms: number) {
   const hours = ms / (60 * 60 * 1000);
   if (hours >= 24) {

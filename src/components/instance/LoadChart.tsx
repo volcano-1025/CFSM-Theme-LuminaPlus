@@ -30,6 +30,7 @@ import {
   type ChartTooltipState,
 } from "./chartShared";
 import { ChartTooltip, SwitchToggle } from "./ChartParts";
+import { loadAxisSizes, useGridColumns, type LoadAxisKind } from "./loadAxis";
 import {
   downsampleAligned,
   appendLiveChartPoint,
@@ -39,7 +40,7 @@ import {
   resampleLiveTail,
 } from "./chartData";
 import { formatByteRateLabel, formatBytes, formatTrafficRateLabel } from "@/utils/format";
-import { historyChartRangeSeconds, historyCoverageLabel } from "@/utils/historyRange";
+import { historyChartRangeSeconds, historyCoverageLabel, snapRangeStart } from "@/utils/historyRange";
 import { resolveLoadRecordTotals } from "@/utils/loadMetrics";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useMetricColorsVersion } from "@/hooks/useMetricColors";
@@ -277,15 +278,19 @@ function formatByteRateAxisValue(value: number) {
  */
 const SPLINE_PATHS = uPlot.paths.spline?.();
 
-/**
- * 六张负载图共用的纵轴宽度，按刻度文字最宽的那张（网络，如「100.0 Mbps」）定。
- *
- * 原来百分比 / 计数图 52、磁盘 IO 72、网络 78，同一列上下两张图的绘图区左边差 20~26 像素
- * （站长 2026-10-14 要求对齐）。别再按图单独给宽度。
- */
-const LOAD_Y_AXIS_SIZE = 78;
-
-type LoadAxisKind = "percent" | "network" | "byteRate" | "count" | "integer";
+/** 各图的纵轴类型，顺序和下面渲染的一致，用来算每一列的纵轴宽度。 */
+const LOAD_CHART_AXES: readonly LoadAxisKind[] = [
+  "percent", // CPU
+  "percent", // 内存
+  "network",
+  "count", // 负载
+  "percent", // 磁盘空间
+  "byteRate", // 磁盘 IO
+  "integer", // 连接
+  "integer", // 进程
+];
+/** 探针没上报磁盘 IO 时那张不画，后面的往前补一格。 */
+const LOAD_CHART_AXES_NO_IO = LOAD_CHART_AXES.filter((kind) => kind !== "byteRate");
 
 /** 纵轴范围：下限固定 0，上限取数据最大值留一点余量并取整；全是 0 或没数据时给 0~1。百分比不超过 100。 */
 function zeroBasedYRange(max: number | null, axisKind: LoadAxisKind): uPlot.Range.MinMax {
@@ -308,6 +313,7 @@ function buildBaseOptions({
   rangeHours,
   spanGaps,
   axisKind,
+  axisSize,
   getXRange,
   fillAllSeries,
   syncKey,
@@ -319,6 +325,7 @@ function buildBaseOptions({
   rangeHours: number;
   spanGaps?: boolean;
   axisKind: LoadAxisKind;
+  axisSize: number;
   /**
    * 历史档钉住的横轴区间，传取值函数而不是区间本身：实时样本每接上一个，区间右端就往后推一次，
    * 区间要是进了 options，uplot-react 比出 options 变了就把整张图销毁重建（每一两秒六张图全部重画）。
@@ -367,8 +374,9 @@ function buildBaseOptions({
       {
         stroke: text,
         grid: { stroke: grid, width: 1 },
-        ticks: { stroke: grid },
-        size: LOAD_Y_AXIS_SIZE,
+        // 不画往左伸出去的小刻度：它和网格线同色，看着像网格比数据多出一截（站长 2027-01-01）。
+        ticks: { show: false },
+        size: axisSize,
         // 刻度自己算：从 0 起、0 以上至少两档；进程数、连接数只取整数（原来跨度 1 时出「186.5」，站长 2026-10-16 截图）。
         splits: (_self, _axisIdx, _min, max) =>
           zeroBasedTicks(max, {
@@ -426,6 +434,7 @@ const ChartCard = memo(function ChartCard({
   unit = "",
   spanGaps,
   axisKind,
+  axisSize,
   xRange,
   fillAllSeries,
   accent,
@@ -443,6 +452,8 @@ const ChartCard = memo(function ChartCard({
   unit?: string;
   spanGaps?: boolean;
   axisKind: LoadAxisKind;
+  /** 纵轴宽度，同一列的图相同（`loadAxisSizes`）。 */
+  axisSize: number;
   xRange?: [number, number] | null;
   fillAllSeries?: boolean;
   /** 卡片边框/图标的主色。默认跟随第一条线，指标本身有固定色时用它覆盖。 */
@@ -491,12 +502,14 @@ const ChartCard = memo(function ChartCard({
         rangeHours,
         spanGaps,
         axisKind,
+        axisSize,
         getXRange: hasXRange ? readXRange : null,
         fillAllSeries,
         syncKey: `load-charts:${uuid}`,
       }),
     [
       axisKind,
+      axisSize,
       colors,
       fillAllSeries,
       hasXRange,
@@ -769,13 +782,19 @@ export function LoadChart({
   const lastPointTime = points[points.length - 1]?.time;
   const requestedXRange = useMemo(() => {
     if (isRealtime) return null;
-    const range = historyChartRangeSeconds(data);
+    const range = snapRangeStart(
+      historyChartRangeSeconds(data),
+      historyPoints.map((point) => point.time),
+    );
     // 后端给的区间截止到取数那一刻；实时样本接上来之后要把右端跟着推，否则新的点画在坐标轴外面。
     if (!range) return null;
     return lastPointTime != null && lastPointTime > range[1]
       ? ([range[0], lastPointTime] as [number, number])
       : range;
-  }, [data, isRealtime, lastPointTime]);
+  }, [data, historyPoints, isRealtime, lastPointTime]);
+  const { gridRef, columns } = useGridColumns();
+  const axisSizes = loadAxisSizes(hasDiskIo ? LOAD_CHART_AXES : LOAD_CHART_AXES_NO_IO, columns);
+  const axisSizeAt = (index: number) => axisSizes[index % axisSizes.length];
   const coverageLabel = useMemo(
     () =>
       isRealtime
@@ -859,7 +878,7 @@ export function LoadChart({
       }
       className="instance-chart-panel"
     >
-      <div className="instance-chart-grid">
+      <div className="instance-chart-grid" ref={gridRef}>
         <ChartCard
           icon={<Cpu size={13} />}
           title="CPU"
@@ -878,6 +897,7 @@ export function LoadChart({
           unit="%"
           spanGaps={connectNulls}
           axisKind="percent"
+          axisSize={axisSizeAt(0)}
           xRange={requestedXRange}
         />
         <ChartCard
@@ -908,6 +928,7 @@ export function LoadChart({
           unit="%"
           spanGaps={connectNulls}
           axisKind="percent"
+          axisSize={axisSizeAt(1)}
           xRange={requestedXRange}
         />
         <ChartCard
@@ -934,6 +955,7 @@ export function LoadChart({
           rangeHours={hours}
           spanGaps={connectNulls}
           axisKind="network"
+          axisSize={axisSizeAt(2)}
           xRange={requestedXRange}
         />
         <ChartCard
@@ -956,6 +978,7 @@ export function LoadChart({
           rangeHours={hours}
           spanGaps={connectNulls}
           axisKind="count"
+          axisSize={axisSizeAt(3)}
           xRange={requestedXRange}
         />
         <ChartCard
@@ -972,6 +995,7 @@ export function LoadChart({
           unit="%"
           spanGaps={connectNulls}
           axisKind="percent"
+          axisSize={axisSizeAt(4)}
           xRange={requestedXRange}
         />
         {/* 探针没上报 IO 时不画这张（会是一张空图），只剩上面的空间占用。 */}
@@ -995,6 +1019,7 @@ export function LoadChart({
             rangeHours={hours}
             spanGaps={connectNulls}
             axisKind="byteRate"
+            axisSize={axisSizeAt(5)}
             xRange={requestedXRange}
             fillAllSeries
           />
@@ -1017,6 +1042,7 @@ export function LoadChart({
           rangeHours={hours}
           spanGaps={connectNulls}
           axisKind="integer"
+          axisSize={axisSizeAt(hasDiskIo ? 6 : 5)}
           xRange={requestedXRange}
         />
         <ChartCard
@@ -1038,6 +1064,7 @@ export function LoadChart({
           rangeHours={hours}
           spanGaps={connectNulls}
           axisKind="integer"
+          axisSize={axisSizeAt(hasDiskIo ? 7 : 6)}
           xRange={requestedXRange}
         />
       </div>
